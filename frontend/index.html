@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestión de Biblioteca - Microservicios</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; background: #f4f6f9; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .full { grid-column: span 2; }
+        input, button { width: 100%; padding: 8px; margin: 5px 0; box-sizing: border-box; }
+        button { background: #0056b3; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #003d82; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #0056b3; color: white; }
+    </style>
+</head>
+<body>
+    <h1>Sistema de Biblioteca (Arquitectura de Microservicios)</h1>
+    <div class="grid">
+        <div class="card">
+            <h2>1. Usuarios (Puerto 3001)</h2>
+            <input type="text" id="uNombre" placeholder="Nombre completo">
+            <input type="email" id="uCorreo" placeholder="Correo electrónico">
+            <button onclick="registrarUsuario()">Registrar Usuario</button>
+            <table><thead><tr><th>ID</th><th>Nombre</th><th>Correo</th></tr></thead><tbody id="tablaUsuarios"></tbody></table>
+        </div>
+        <div class="card">
+            <h2>2. Libros Disponibles (Puerto 3002)</h2>
+            <input type="text" id="lTitulo" placeholder="Título del libro">
+            <input type="text" id="lAutor" placeholder="Autor">
+            <button onclick="registrarLibro()">Registrar Libro</button>
+            <table><thead><tr><th>ID</th><th>Título</th><th>Autor</th></tr></thead><tbody id="tablaLibros"></tbody></table>
+        </div>
+        <div class="card full">
+            <h2>3. Registrar Préstamo (Puerto 3003)</h2>
+            <div style="display: flex; gap: 10px;">
+                <input type="number" id="pUsuarioId" placeholder="ID del Usuario">
+                <input type="number" id="pLibroId" placeholder="ID del Libro">
+                <button onclick="registrarPrestamo()">Validar y Prestar</button>
+            </div>
+            <table><thead><tr><th>ID Préstamo</th><th>Usuario</th><th>Libro</th><th>Fecha</th></tr></thead><tbody id="tablaPrestamos"></tbody></table>
+        </div>
+    </div>
+    <script>
+        const API_USUARIOS = 'http://localhost:3001/usuarios';
+        const API_LIBROS = 'http://localhost:3002/libros';
+        const API_PRESTAMOS = 'http://localhost:3003/prestamos';
+        window.onload = () => { cargarUsuarios(); cargarLibros(); cargarPrestamos(); };
+
+        async function registrarUsuario() {
+            const nombre = document.getElementById('uNombre').value;
+            const correo = document.getElementById('uCorreo').value;
+            const res = await fetch(API_USUARIOS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre, correo }) });
+            if (res.ok) { document.getElementById('uNombre').value = ''; document.getElementById('uCorreo').value = ''; cargarUsuarios(); }
+            else { const err = await res.json(); alert('Error: ' + err.error); }
+        }
+        async function cargarUsuarios() {
+            const res = await fetch(API_USUARIOS);
+            const datos = await res.json();
+            document.getElementById('tablaUsuarios').innerHTML = datos.map(u => `<tr><td>${u.id}</td><td>${u.nombre}</td><td>${u.correo}</td></tr>`).join('');
+        }
+        async function registrarLibro() {
+            const titulo = document.getElementById('lTitulo').value;
+            const autor = document.getElementById('lAutor').value;
+            const res = await fetch(API_LIBROS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titulo, autor }) });
+            if (res.ok) { document.getElementById('lTitulo').value = ''; document.getElementById('lAutor').value = ''; cargarLibros(); }
+            else { const err = await res.json(); alert('Error: ' + err.error); }
+        }
+        async function cargarLibros() {
+            const res = await fetch(`${API_LIBROS}/disponibles`);
+            const datos = await res.json();
+            document.getElementById('tablaLibros').innerHTML = datos.map(l => `<tr><td>${l.id}</td><td>${l.titulo}</td><td>${l.autor}</td></tr>`).join('');
+        }
+        async function registrarPrestamo() {
+            const usuario_id = document.getElementById('pUsuarioId').value;
+            const libro_id = document.getElementById('pLibroId').value;
+            const res = await fetch(API_PRESTAMOS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario_id, libro_id }) });
+            const data = await res.json();
+            if (res.ok) { alert('Préstamo registrado con éxito'); document.getElementById('pUsuarioId').value = ''; document.getElementById('pLibroId').value = ''; cargarLibros(); cargarPrestamos(); }
+            else { alert('Validación fallida: ' + data.error); }
+        }
+        async function cargarPrestamos() {
+            const res = await fetch(API_PRESTAMOS);
+            const datos = await res.json();
+            document.getElementById('tablaPrestamos').innerHTML = datos.map(p => `<tr><td>${p.id}</td><td>${p.usuario_nombre}</td><td>${p.libro_titulo}</td><td>${p.fecha}</td></tr>`).join('');
+        }
+    </script>
+</body>
+</html>
